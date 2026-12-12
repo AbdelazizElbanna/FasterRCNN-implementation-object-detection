@@ -1,0 +1,26 @@
+# Dataset & archives (PASCAL VOC ~900MB+)
+data/
+*.tar
+*.zip
+
+# Model weights & checkpoints
+weights/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# Python & Environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
