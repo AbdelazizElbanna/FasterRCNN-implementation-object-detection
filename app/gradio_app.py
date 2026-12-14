@@ -1,4 +1,4 @@
-"""ZeroGPU-ready Gradio web app for PASCAL VOC 2007 Faster R-CNN."""
+"""Gradio web app for PASCAL VOC 2007 Faster R-CNN (HF CPU Basic & local CUDA)."""
 
 from __future__ import annotations
 
@@ -10,18 +10,7 @@ from pathlib import Path
 import gradio as gr
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-
-try:
-    import spaces
-except ImportError:
-    class _DummySpaces:
-        @staticmethod
-        def GPU(fn=None, **_kwargs):
-            if fn is None:
-                return lambda f: f
-            return fn
-
-    spaces = _DummySpaces()
+import torch
 
 # Ensure repo root is on sys.path whether invoked as `python app/gradio_app.py` or `gradio ...`.
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +20,8 @@ if str(REPO_ROOT) not in sys.path:
 from src.constants import IDX_TO_CLASS
 from src.inference import draw_detections, load_trained_model, predict_image
 
-IS_ZEROGPU = os.environ.get("SPACES_ZERO_GPU") == "1"
+ON_HF_SPACE = bool(os.environ.get("SPACE_ID"))
+DEVICE = "cpu" if ON_HF_SPACE else ("cuda" if torch.cuda.is_available() else "cpu")
 
 MODEL_OPTIONS: dict[str, str] = {
     "ResNet50-FPN": "resnet50",
@@ -89,30 +79,35 @@ _MODEL_CACHE: dict[str, tuple] = {}
 
 
 def get_model(backbone: str):
-    """Load and cache model; stay strictly on CPU outside @spaces.GPU on ZeroGPU."""
+    """Load and cache model once on its target device."""
     if backbone not in _MODEL_CACHE:
-        device = "cpu" if IS_ZEROGPU else None
-        _MODEL_CACHE[backbone] = load_trained_model(backbone, device=device)
+        _MODEL_CACHE[backbone] = load_trained_model(backbone, device=DEVICE)
     return _MODEL_CACHE[backbone]
 
 
 def _infer(backbone: str, image: Image.Image | np.ndarray, score_thresh: float):
-    """Run inference cleanly on GPU inside @spaces.GPU and return model to CPU on ZeroGPU."""
+    """Run inference on the cached model under torch.inference_mode()."""
     model, meta = get_model(backbone)
-    run_device = "cuda" if IS_ZEROGPU else meta["device"]
-    if IS_ZEROGPU:
-        model.to("cuda")
-    try:
+    with torch.inference_mode():
         detections, latency_ms = predict_image(
             model,
             image,
-            device=run_device,
+            device=meta["device"],
             score_thresh=score_thresh,
         )
-    finally:
-        if IS_ZEROGPU:
-            model.to("cpu")
-    return detections, latency_ms, meta, run_device
+    return detections, latency_ms, meta, meta["device"]
+
+
+def _resize_max_side(frame_rgb: np.ndarray, max_side: int = 640) -> np.ndarray:
+    """Proportionally downscale an RGB ndarray so its longest side <= max_side."""
+    h, w = frame_rgb.shape[:2]
+    longest = max(h, w)
+    if longest <= max_side:
+        return frame_rgb
+    scale = max_side / longest
+    new_w, new_h = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+    resized = Image.fromarray(frame_rgb).resize((new_w, new_h), Image.Resampling.BILINEAR)
+    return np.asarray(resized)
 
 
 def _format_detections_rows(detections: list[dict]) -> list[list[str]]:
@@ -181,7 +176,6 @@ def _overlay_fps_badge(frame_rgb: np.ndarray, fps: float, det_count: int) -> np.
     return np.asarray(img)
 
 
-@spaces.GPU
 def run_single(image: Image.Image | None, model_label: str, score_thresh: float):
     """Run Single Model detection and return annotated image, KPIs, table, and AP breakdown."""
     if image is None:
@@ -205,7 +199,6 @@ def run_single(image: Image.Image | None, model_label: str, score_thresh: float)
     )
 
 
-@spaces.GPU
 def run_compare(image: Image.Image | None, score_thresh: float):
     """Run both ResNet50-FPN and MobileNetV3-FPN side-by-side on the same image."""
     if image is None:
@@ -227,7 +220,6 @@ def run_compare(image: Image.Image | None, score_thresh: float):
     return tuple(results)
 
 
-@spaces.GPU
 def run_live_frame(
     frame_rgb: np.ndarray | None,
     model_label: str,
@@ -239,6 +231,9 @@ def run_live_frame(
         return None, fps_state
 
     backbone = MODEL_OPTIONS[model_label]
+    if DEVICE == "cpu":
+        frame_rgb = _resize_max_side(frame_rgb, max_side=640)
+
     detections, latency_ms, _, _ = _infer(backbone, frame_rgb, score_thresh)
 
     now = time.perf_counter()
@@ -385,7 +380,7 @@ def build_demo() -> gr.Blocks:
                 gr.Markdown(
                     "**Easy indoor VOC classes to test live:** "
                     "`person`, `chair`, `bottle`, `tvmonitor`, `diningtable`, `pottedplant`, `sofa`  \n"
-                    "*Note: On Hugging Face ZeroGPU, free GPU stream sessions have a per-call time limit (~60s).*"
+                    "*Tip: `MobileNetV3-FPN` is recommended for live webcam inference on CPU.*"
                 )
                 with gr.Row():
                     l_backbone = gr.Radio(
@@ -418,8 +413,7 @@ def build_demo() -> gr.Blocks:
                     fn=run_live_frame,
                     inputs=[l_cam, l_backbone, l_thresh, l_fps_state],
                     outputs=[l_out, l_fps_state],
-                    time_limit=60,
-                    stream_every=0.2,
+                    stream_every=0.5 if DEVICE == "cpu" else 0.1,
                 )
 
     return demo
