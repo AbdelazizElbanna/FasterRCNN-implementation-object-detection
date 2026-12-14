@@ -22,14 +22,6 @@ ResNet50-FPN reaches **79.84% mAP@0.5** on the 4,952-image VOC 2007 test split a
   <em>Figure 1. The detector this repository trains, drawn from <a href="src/model.py"><code>src/model.py</code></a> and from the shapes stored in the two published checkpoints. Parameter counts per block are measured from <code>resnet50_best.pth</code> and <code>mobilenet_v3_best.pth</code>.</em>
 </p>
 
-<p align="center">
-  <img src="docs/figures/model_pipeline.png" alt="One VOC 2007 image followed through the published checkpoint: resize and normalise, backbone stages C3 to C5, FPN levels P2 to P6, RPN proposals before and after NMS, RoIAlign on one proposal, the 21 class scores, and the final detections" width="100%">
-</p>
-<p align="center">
-  <em>Figure 2. The forward pass that produces a detection, opened up: 000030.jpg enters as 500 x 375 px, is resized to 800 x 608 px and normalised, and leaves as 3 detections.</em><br>
-  <em>Between those two ends the figure shows the real C3 to C5 and P2 to P6 feature maps, 121,515 proposals before NMS and 1,000 after it, one proposal resampled to 7 x 7, and its 21 class scores. Every count belongs to this one image and was read off this run.</em>
-</p>
-
 ---
 
 ### Demonstration: the Gradio app on its Hugging Face Space
@@ -105,6 +97,14 @@ Two differences between the backbones show up directly in the checkpoint shapes:
 | Class scores and box outputs | 21 and 84 | 21 and 84 |
 
 Both models share the same 13.9M-parameter box head, which is why the parameter gap between the backbones (41.50M against 19.08M) is smaller than the gap between the bodies alone (23.56M against 3.00M).
+
+<p align="center">
+  <img src="docs/figures/model_pipeline.png" alt="One VOC 2007 image followed through the published checkpoint: resize and normalise, backbone stages C3 to C5, FPN levels P2 to P6, RPN proposals before and after NMS, RoIAlign on one proposal, the 21 class scores, and the final detections" width="100%">
+</p>
+<p align="center">
+  <em>Figure 2. The forward pass that produces a detection, opened up: 000030.jpg enters as 500 x 375 px, is resized to 800 x 608 px and normalised, and leaves as 3 detections.</em><br>
+  <em>Between those two ends the figure shows the real C3 to C5 and P2 to P6 feature maps, 121,515 proposals before NMS and 1,000 after it, one proposal resampled to 7 x 7, and its 21 class scores. Every count belongs to this one image and was read off this run.</em>
+</p>
 
 ---
 
