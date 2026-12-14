@@ -1,0 +1,42 @@
+{
+  "backbone": "mobilenet_v3",
+  "split": "test",
+  "num_images": 4952,
+  "mAP@0.5": 0.7578532601622018,
+  "per_class_ap": {
+    "aeroplane": 0.7521304244344884,
+    "bicycle": 0.8438491062684493,
+    "bird": 0.7288386605002664,
+    "boat": 0.6824433857744391,
+    "bottle": 0.5997900014573877,
+    "bus": 0.8401773409409957,
+    "car": 0.8685266863216053,
+    "cat": 0.8425551381978122,
+    "chair": 0.5581599473953247,
+    "cow": 0.7970234047282825,
+    "diningtable": 0.6921358054334469,
+    "dog": 0.7997522462498059,
+    "horse": 0.8616981506347657,
+    "motorbike": 0.8523818417028948,
+    "person": 0.828097703781995,
+    "pottedplant": 0.514710698615421,
+    "sheep": 0.7181828292933377,
+    "sofa": 0.7593294138258152,
+    "train": 0.8814364563335072,
+    "tvmonitor": 0.7358459613539955
+  },
+  "eval_time_sec": 99.08,
+  "hf_repo_id": "AbdelzizElbanna/fasterrcnn-voc2007",
+  "weights_source": "huggingface",
+  "weights_sha256": "e73adfd7758b462c56629f82adb06e3ca00a8cf4446921e2a1e52105d39df2b8",
+  "checkpoint_epoch": 10,
+  "checkpoint_val_map": 0.7478723261166703,
+  "env": {
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "torchvision": "0.26.0+cu130",
+    "cuda": true,
+    "device": "cuda",
+    "gpu_name": "Tesla T4"
+  }
+}
