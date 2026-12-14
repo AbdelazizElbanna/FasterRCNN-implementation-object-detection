@@ -59,3 +59,5 @@ CLASS_TO_IDX: dict[str, int] = {
 IDX_TO_CLASS: dict[int, str] = {
     idx: cls_name for idx, cls_name in enumerate(VOC_CLASSES)
 }
+
+HF_REPO_ID = "AbdelzizElbanna/fasterrcnn-voc2007"
