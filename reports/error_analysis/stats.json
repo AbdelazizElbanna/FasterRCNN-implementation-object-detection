@@ -1,0 +1,672 @@
+{
+  "split": "test",
+  "backbone": "resnet50",
+  "num_images_in_split": 4952,
+  "num_images_evaluated": 500,
+  "seed": 0,
+  "score_threshold": 0.5,
+  "iou_threshold": 0.5,
+  "checkpoint_epoch": 12,
+  "checkpoint_val_map": 0.7991985214704818,
+  "measured_map_at_0_5": 0.802325,
+  "reported_map_at_0_5": 0.7984,
+  "per_class_ap": {
+    "aeroplane": 0.722727,
+    "bicycle": 0.854432,
+    "bird": 0.771177,
+    "boat": 0.54768,
+    "bottle": 0.800149,
+    "bus": 0.869662,
+    "car": 0.888098,
+    "cat": 0.93261,
+    "chair": 0.64841,
+    "cow": 0.888883,
+    "diningtable": 0.784343,
+    "dog": 0.838266,
+    "horse": 0.865654,
+    "motorbike": 0.894572,
+    "person": 0.879116,
+    "pottedplant": 0.52973,
+    "sheep": 0.885167,
+    "sofa": 0.763818,
+    "train": 0.853909,
+    "tvmonitor": 0.828106
+  },
+  "totals": {
+    "ground_truth_objects": 1292,
+    "ground_truth_difficult_excluded": 301,
+    "kept_detections": 1565,
+    "detections_ignored_difficult_match": 111,
+    "precision_at_score_threshold": 0.716933,
+    "recall_at_score_threshold": 0.868421
+  },
+  "detection_buckets": {
+    "missed": 0,
+    "localization": 169,
+    "class_confusion": 58,
+    "background": 144,
+    "duplicate": 23,
+    "correct": 1122,
+    "other": 49
+  },
+  "detection_bucket_pct": {
+    "missed": 0.0,
+    "localization": 10.799,
+    "class_confusion": 3.706,
+    "background": 9.201,
+    "duplicate": 1.47,
+    "correct": 71.693,
+    "other": 3.131
+  },
+  "ground_truth_buckets": {
+    "missed": 42,
+    "localization": 54,
+    "class_confusion": 4,
+    "background": 0,
+    "duplicate": 0,
+    "correct": 1189,
+    "other": 3
+  },
+  "ground_truth_bucket_pct": {
+    "missed": 3.251,
+    "localization": 4.18,
+    "class_confusion": 0.31,
+    "background": 0.0,
+    "duplicate": 0.0,
+    "correct": 92.028,
+    "other": 0.232
+  },
+  "per_class": {
+    "aeroplane": {
+      "gt": 27,
+      "gt_difficult": 6,
+      "kept": 26,
+      "gt_correct": 21,
+      "gt_localization": 2,
+      "gt_class_confusion": 0,
+      "gt_missed": 4,
+      "gt_other": 0,
+      "det_correct": 20,
+      "det_localization": 5,
+      "det_class_confusion": 0,
+      "det_background": 0,
+      "det_duplicate": 0,
+      "det_other": 1,
+      "precision": 0.7692,
+      "recall": 0.7778,
+      "ap": 0.7227
+    },
+    "bicycle": {
+      "gt": 25,
+      "gt_difficult": 3,
+      "kept": 25,
+      "gt_correct": 24,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 22,
+      "det_localization": 2,
+      "det_class_confusion": 0,
+      "det_background": 0,
+      "det_duplicate": 0,
+      "det_other": 1,
+      "precision": 0.88,
+      "recall": 0.96,
+      "ap": 0.8544
+    },
+    "bird": {
+      "gt": 51,
+      "gt_difficult": 13,
+      "kept": 48,
+      "gt_correct": 42,
+      "gt_localization": 6,
+      "gt_class_confusion": 0,
+      "gt_missed": 2,
+      "gt_other": 1,
+      "det_correct": 40,
+      "det_localization": 4,
+      "det_class_confusion": 0,
+      "det_background": 2,
+      "det_duplicate": 1,
+      "det_other": 1,
+      "precision": 0.8333,
+      "recall": 0.8235,
+      "ap": 0.7712
+    },
+    "boat": {
+      "gt": 30,
+      "gt_difficult": 37,
+      "kept": 27,
+      "gt_correct": 23,
+      "gt_localization": 6,
+      "gt_class_confusion": 0,
+      "gt_missed": 1,
+      "gt_other": 0,
+      "det_correct": 18,
+      "det_localization": 8,
+      "det_class_confusion": 0,
+      "det_background": 1,
+      "det_duplicate": 0,
+      "det_other": 0,
+      "precision": 0.6667,
+      "recall": 0.7667,
+      "ap": 0.5477
+    },
+    "bottle": {
+      "gt": 45,
+      "gt_difficult": 17,
+      "kept": 46,
+      "gt_correct": 39,
+      "gt_localization": 1,
+      "gt_class_confusion": 1,
+      "gt_missed": 2,
+      "gt_other": 2,
+      "det_correct": 37,
+      "det_localization": 3,
+      "det_class_confusion": 0,
+      "det_background": 6,
+      "det_duplicate": 0,
+      "det_other": 0,
+      "precision": 0.8043,
+      "recall": 0.8667,
+      "ap": 0.8001
+    },
+    "bus": {
+      "gt": 27,
+      "gt_difficult": 3,
+      "kept": 26,
+      "gt_correct": 26,
+      "gt_localization": 0,
+      "gt_class_confusion": 1,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 23,
+      "det_localization": 0,
+      "det_class_confusion": 1,
+      "det_background": 2,
+      "det_duplicate": 0,
+      "det_other": 0,
+      "precision": 0.8846,
+      "recall": 0.963,
+      "ap": 0.8697
+    },
+    "car": {
+      "gt": 123,
+      "gt_difficult": 31,
+      "kept": 144,
+      "gt_correct": 120,
+      "gt_localization": 3,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 116,
+      "det_localization": 8,
+      "det_class_confusion": 5,
+      "det_background": 11,
+      "det_duplicate": 1,
+      "det_other": 3,
+      "precision": 0.8056,
+      "recall": 0.9756,
+      "ap": 0.8881
+    },
+    "cat": {
+      "gt": 28,
+      "gt_difficult": 1,
+      "kept": 37,
+      "gt_correct": 28,
+      "gt_localization": 0,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 26,
+      "det_localization": 2,
+      "det_class_confusion": 5,
+      "det_background": 1,
+      "det_duplicate": 0,
+      "det_other": 3,
+      "precision": 0.7027,
+      "recall": 1.0,
+      "ap": 0.9326
+    },
+    "chair": {
+      "gt": 74,
+      "gt_difficult": 55,
+      "kept": 101,
+      "gt_correct": 62,
+      "gt_localization": 2,
+      "gt_class_confusion": 0,
+      "gt_missed": 10,
+      "gt_other": 0,
+      "det_correct": 55,
+      "det_localization": 13,
+      "det_class_confusion": 3,
+      "det_background": 18,
+      "det_duplicate": 1,
+      "det_other": 11,
+      "precision": 0.5446,
+      "recall": 0.8378,
+      "ap": 0.6484
+    },
+    "cow": {
+      "gt": 25,
+      "gt_difficult": 6,
+      "kept": 30,
+      "gt_correct": 25,
+      "gt_localization": 0,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 23,
+      "det_localization": 1,
+      "det_class_confusion": 5,
+      "det_background": 1,
+      "det_duplicate": 0,
+      "det_other": 0,
+      "precision": 0.7667,
+      "recall": 1.0,
+      "ap": 0.8889
+    },
+    "diningtable": {
+      "gt": 22,
+      "gt_difficult": 14,
+      "kept": 45,
+      "gt_correct": 21,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 19,
+      "det_localization": 7,
+      "det_class_confusion": 2,
+      "det_background": 6,
+      "det_duplicate": 1,
+      "det_other": 10,
+      "precision": 0.4222,
+      "recall": 0.9545,
+      "ap": 0.7843
+    },
+    "dog": {
+      "gt": 50,
+      "gt_difficult": 8,
+      "kept": 66,
+      "gt_correct": 49,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 44,
+      "det_localization": 4,
+      "det_class_confusion": 11,
+      "det_background": 1,
+      "det_duplicate": 5,
+      "det_other": 1,
+      "precision": 0.6667,
+      "recall": 0.98,
+      "ap": 0.8383
+    },
+    "horse": {
+      "gt": 37,
+      "gt_difficult": 5,
+      "kept": 45,
+      "gt_correct": 35,
+      "gt_localization": 0,
+      "gt_class_confusion": 1,
+      "gt_missed": 1,
+      "gt_other": 0,
+      "det_correct": 33,
+      "det_localization": 6,
+      "det_class_confusion": 3,
+      "det_background": 2,
+      "det_duplicate": 1,
+      "det_other": 0,
+      "precision": 0.7333,
+      "recall": 0.9459,
+      "ap": 0.8657
+    },
+    "motorbike": {
+      "gt": 38,
+      "gt_difficult": 8,
+      "kept": 48,
+      "gt_correct": 36,
+      "gt_localization": 2,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 35,
+      "det_localization": 5,
+      "det_class_confusion": 2,
+      "det_background": 5,
+      "det_duplicate": 0,
+      "det_other": 1,
+      "precision": 0.7292,
+      "recall": 0.9474,
+      "ap": 0.8946
+    },
+    "person": {
+      "gt": 532,
+      "gt_difficult": 54,
+      "kept": 654,
+      "gt_correct": 504,
+      "gt_localization": 20,
+      "gt_class_confusion": 0,
+      "gt_missed": 8,
+      "gt_other": 0,
+      "det_correct": 488,
+      "det_localization": 74,
+      "det_class_confusion": 8,
+      "det_background": 68,
+      "det_duplicate": 10,
+      "det_other": 6,
+      "precision": 0.7462,
+      "recall": 0.9474,
+      "ap": 0.8791
+    },
+    "pottedplant": {
+      "gt": 55,
+      "gt_difficult": 11,
+      "kept": 54,
+      "gt_correct": 36,
+      "gt_localization": 6,
+      "gt_class_confusion": 0,
+      "gt_missed": 13,
+      "gt_other": 0,
+      "det_correct": 31,
+      "det_localization": 11,
+      "det_class_confusion": 0,
+      "det_background": 7,
+      "det_duplicate": 2,
+      "det_other": 3,
+      "precision": 0.5741,
+      "recall": 0.6545,
+      "ap": 0.5297
+    },
+    "sheep": {
+      "gt": 20,
+      "gt_difficult": 3,
+      "kept": 22,
+      "gt_correct": 19,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 18,
+      "det_localization": 1,
+      "det_class_confusion": 2,
+      "det_background": 1,
+      "det_duplicate": 0,
+      "det_other": 0,
+      "precision": 0.8182,
+      "recall": 0.95,
+      "ap": 0.8852
+    },
+    "sofa": {
+      "gt": 22,
+      "gt_difficult": 18,
+      "kept": 41,
+      "gt_correct": 21,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 19,
+      "det_localization": 4,
+      "det_class_confusion": 10,
+      "det_background": 1,
+      "det_duplicate": 0,
+      "det_other": 7,
+      "precision": 0.4634,
+      "recall": 0.9545,
+      "ap": 0.7638
+    },
+    "train": {
+      "gt": 32,
+      "gt_difficult": 4,
+      "kept": 41,
+      "gt_correct": 31,
+      "gt_localization": 1,
+      "gt_class_confusion": 0,
+      "gt_missed": 0,
+      "gt_other": 0,
+      "det_correct": 29,
+      "det_localization": 9,
+      "det_class_confusion": 1,
+      "det_background": 1,
+      "det_duplicate": 1,
+      "det_other": 0,
+      "precision": 0.7073,
+      "recall": 0.9688,
+      "ap": 0.8539
+    },
+    "tvmonitor": {
+      "gt": 29,
+      "gt_difficult": 4,
+      "kept": 39,
+      "gt_correct": 27,
+      "gt_localization": 0,
+      "gt_class_confusion": 1,
+      "gt_missed": 1,
+      "gt_other": 0,
+      "det_correct": 26,
+      "det_localization": 2,
+      "det_class_confusion": 0,
+      "det_background": 10,
+      "det_duplicate": 0,
+      "det_other": 1,
+      "precision": 0.6667,
+      "recall": 0.931,
+      "ap": 0.8281
+    }
+  },
+  "confusion_pairs": [
+    {
+      "truth": "chair",
+      "predicted": "sofa",
+      "count": 8
+    },
+    {
+      "truth": "horse",
+      "predicted": "cow",
+      "count": 4
+    },
+    {
+      "truth": "dog",
+      "predicted": "cat",
+      "count": 4
+    },
+    {
+      "truth": "cat",
+      "predicted": "dog",
+      "count": 4
+    },
+    {
+      "truth": "bus",
+      "predicted": "car",
+      "count": 3
+    },
+    {
+      "truth": "chair",
+      "predicted": "person",
+      "count": 2
+    },
+    {
+      "truth": "cow",
+      "predicted": "dog",
+      "count": 2
+    },
+    {
+      "truth": "person",
+      "predicted": "sofa",
+      "count": 2
+    },
+    {
+      "truth": "chair",
+      "predicted": "diningtable",
+      "count": 2
+    },
+    {
+      "truth": "sofa",
+      "predicted": "person",
+      "count": 2
+    },
+    {
+      "truth": "sofa",
+      "predicted": "chair",
+      "count": 2
+    },
+    {
+      "truth": "bird",
+      "predicted": "dog",
+      "count": 2
+    },
+    {
+      "truth": "person",
+      "predicted": "dog",
+      "count": 1
+    },
+    {
+      "truth": "sheep",
+      "predicted": "dog",
+      "count": 1
+    },
+    {
+      "truth": "motorbike",
+      "predicted": "person",
+      "count": 1
+    },
+    {
+      "truth": "dog",
+      "predicted": "person",
+      "count": 1
+    },
+    {
+      "truth": "bird",
+      "predicted": "person",
+      "count": 1
+    },
+    {
+      "truth": "cow",
+      "predicted": "horse",
+      "count": 1
+    },
+    {
+      "truth": "person",
+      "predicted": "horse",
+      "count": 1
+    },
+    {
+      "truth": "train",
+      "predicted": "bus",
+      "count": 1
+    },
+    {
+      "truth": "cow",
+      "predicted": "sheep",
+      "count": 1
+    },
+    {
+      "truth": "person",
+      "predicted": "car",
+      "count": 1
+    },
+    {
+      "truth": "car",
+      "predicted": "motorbike",
+      "count": 1
+    },
+    {
+      "truth": "tvmonitor",
+      "predicted": "chair",
+      "count": 1
+    },
+    {
+      "truth": "person",
+      "predicted": "motorbike",
+      "count": 1
+    },
+    {
+      "truth": "dog",
+      "predicted": "horse",
+      "count": 1
+    },
+    {
+      "truth": "person",
+      "predicted": "cat",
+      "count": 1
+    },
+    {
+      "truth": "pottedplant",
+      "predicted": "person",
+      "count": 1
+    },
+    {
+      "truth": "dog",
+      "predicted": "sheep",
+      "count": 1
+    },
+    {
+      "truth": "motorbike",
+      "predicted": "car",
+      "count": 1
+    },
+    {
+      "truth": "sofa",
+      "predicted": "dog",
+      "count": 1
+    },
+    {
+      "truth": "dog",
+      "predicted": "cow",
+      "count": 1
+    },
+    {
+      "truth": "car",
+      "predicted": "train",
+      "count": 1
+    }
+  ],
+  "by_object_size": {
+    "large(>96^2)": {
+      "gt": 800,
+      "correct": 771,
+      "localization": 19,
+      "class_confusion": 0,
+      "missed": 9,
+      "other": 1
+    },
+    "small(<32^2)": {
+      "gt": 76,
+      "correct": 59,
+      "localization": 6,
+      "class_confusion": 0,
+      "missed": 10,
+      "other": 1
+    },
+    "medium(32^2-96^2)": {
+      "gt": 416,
+      "correct": 359,
+      "localization": 29,
+      "class_confusion": 4,
+      "missed": 23,
+      "other": 1
+    }
+  },
+  "by_truncation": {
+    "whole": {
+      "gt": 693,
+      "correct": 637,
+      "localization": 19,
+      "class_confusion": 4,
+      "missed": 31,
+      "other": 2
+    },
+    "truncated": {
+      "gt": 599,
+      "correct": 552,
+      "localization": 35,
+      "class_confusion": 0,
+      "missed": 11,
+      "other": 1
+    }
+  }
+}
