@@ -22,6 +22,14 @@ ResNet50-FPN reaches **79.84% mAP@0.5** on the 4,952-image VOC 2007 test split a
   <em>Figure 1. The detector this repository trains, drawn from <a href="src/model.py"><code>src/model.py</code></a> and from the shapes stored in the two published checkpoints. Parameter counts per block are measured from <code>resnet50_best.pth</code> and <code>mobilenet_v3_best.pth</code>.</em>
 </p>
 
+<p align="center">
+  <img src="docs/figures/model_pipeline.png" alt="One VOC 2007 image followed through the published checkpoint: resize and normalise, backbone stages C3 to C5, FPN levels P2 to P6, RPN proposals before and after NMS, RoIAlign on one proposal, the 21 class scores, and the final detections" width="100%">
+</p>
+<p align="center">
+  <em>Figure 2. The forward pass that produces a detection, opened up: 000030.jpg enters as 500 x 375 px, is resized to 800 x 608 px and normalised, and leaves as 3 detections.</em><br>
+  <em>Between those two ends the figure shows the real C3 to C5 and P2 to P6 feature maps, 121,515 proposals before NMS and 1,000 after it, one proposal resampled to 7 x 7, and its 21 class scores. Every count belongs to this one image and was read off this run.</em>
+</p>
+
 ---
 
 ### Demonstration: the Gradio app on its Hugging Face Space
@@ -108,29 +116,28 @@ Both models share the same 13.9M-parameter box head, which is why the parameter 
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | train | 2,501 | 7,844 | 6,301 | 1,543 | 4,108 | 3.14 | 37 |
 | val | 2,510 | 7,818 | 6,307 | 1,511 | 4,036 | 3.12 | 42 |
-| test | 4,952 | annotations not shipped in this repository | | | | | |
 
-The test split carries 4,952 images, the number recorded in both evaluation reports. Test annotations are not shipped in this repository; the evaluator reads them from the VOC devkit directory you point it at.
+The test split carries 4,952 images, the number recorded in both evaluation reports. The repository does not include the dataset itself, so download the VOC 2007 trainval and test archives and point the evaluator at the directory you unpack them into; the evaluator reads the test annotations from there.
 
 <p align="center">
   <img src="docs/figures/dataset_class_distribution.png" alt="Horizontal bar chart of non-difficult objects per class in the VOC 2007 train and val splits" width="82%">
 </p>
 <p align="center">
-  <em>Figure 2. Non-difficult objects per class in the two splits the model is trained and selected on. <code>person</code> alone is 2,358 of the 6,301 non-difficult train objects and <code>bus</code> is 115, a spread of about 20x between the most and least frequent class. Counted from the official annotations.</em>
+  <em>Figure 3. Non-difficult objects per class in the two splits the model is trained and selected on. <code>person</code> alone is 2,358 of the 6,301 non-difficult train objects and <code>bus</code> is 115, a spread of about 20x between the most and least frequent class. Counted from the official annotations.</em>
 </p>
 
 <p align="center">
   <img src="docs/figures/dataset_objects_per_image.png" alt="Histogram of the number of annotated objects per image for train and val" width="82%">
 </p>
 <p align="center">
-  <em>Figure 3. Objects per image, difficult objects included. Both splits average about 3.1 objects per image and the longest tail reaches 37 objects in train and 42 in val. Mixed object counts are why <code>collate_fn</code> returns tuples instead of stacked tensors.</em>
+  <em>Figure 4. Objects per image, difficult objects included. Both splits average about 3.1 objects per image and the longest tail reaches 37 objects in train and 42 in val. Mixed object counts are why <code>collate_fn</code> returns tuples instead of stacked tensors.</em>
 </p>
 
 <p align="center">
   <img src="docs/figures/dataset_object_size.png" alt="Left: share of objects in the small, medium and large size bins. Right: distribution of object area as a percentage of image area" width="100%">
 </p>
 <p align="center">
-  <em>Figure 4. Object size, using the same bins as the error analysis. Left: share of annotated objects per bin. Right: object area as a percentage of image area on a log scale, with the median at 6.6% across the 15,662 annotated objects in train and val. 17.2% of the objects cover less than 1% of their image and 0.6% cover less than a tenth of a percent.</em>
+  <em>Figure 5. Object size, using the same bins as the error analysis. Left: share of annotated objects per bin. Right: object area as a percentage of image area on a log scale, with the median at 6.6% across the 15,662 annotated objects in train and val. 17.2% of the objects cover less than 1% of their image and 0.6% cover less than a tenth of a percent.</em>
 </p>
 
 | Size bin | train objects | share | val objects | share |
@@ -143,7 +150,7 @@ The test split carries 4,952 images, the number recorded in both evaluation repo
   <img src="docs/figures/dataset_samples_gt.png" alt="Six VOC 2007 val images with ground-truth boxes drawn, difficult objects in orange" width="100%">
 </p>
 <p align="center">
-  <em>Figure 5. Six val images with their ground-truth boxes. Orange boxes are objects flagged <code>difficult</code>, which the metric ignores. The scenes are the ones VOC is hard at: several people at different scales, a partially visible object behind a desk, a small monitor inside a dark vehicle interior.</em>
+  <em>Figure 6. Six val images with their ground-truth boxes. Orange boxes are objects flagged <code>difficult</code>, which the metric ignores. The scenes are the ones VOC is hard at: several people at different scales, a partially visible object behind a desk, a small monitor inside a dark vehicle interior.</em>
 </p>
 
 ---
@@ -171,7 +178,7 @@ Both runs use the same recipe, differing only in the backbone. Every value below
   <img src="docs/figures/training_curves.png" alt="Left: mean training loss per epoch for both backbones. Right: validation mAP@0.5 per epoch for both backbones, with the learning rate step marked" width="100%">
 </p>
 <p align="center">
-  <em>Figure 6. Training loss and validation mAP@0.5 per epoch, from <code>reports/logs/resnet50_history.json</code> and <code>reports/logs/mobilenet_v3_history.json</code>. The dashed line marks the learning-rate drop at epoch 9. ResNet50-FPN ends at 79.92% validation mAP in epoch 12, MobileNetV3-FPN at 74.79% in epoch 10. MobileNetV3-FPN converges less smoothly and its loss is still 0.4136 when the schedule ends, against 0.1299 for ResNet50-FPN.</em>
+  <em>Figure 7. Training loss and validation mAP@0.5 per epoch, from <code>reports/logs/resnet50_history.json</code> and <code>reports/logs/mobilenet_v3_history.json</code>. The dashed line marks the learning-rate drop at epoch 9. ResNet50-FPN ends at 79.92% validation mAP in epoch 12, MobileNetV3-FPN at 74.79% in epoch 10. MobileNetV3-FPN converges less smoothly and its loss is still 0.4136 when the schedule ends, against 0.1299 for ResNet50-FPN.</em>
 </p>
 
 Reproduce either run from the repository root:
@@ -198,7 +205,7 @@ Both checkpoints were scored on the full test split with `src/evaluate.py`, whic
   <img src="docs/figures/per_class_ap.png" alt="Per-class average precision at IoU 0.5 for both backbones on the VOC 2007 test split" width="82%">
 </p>
 <p align="center">
-  <em>Figure 7. Per-class AP@0.5 on the test split, from the two report JSONs. ResNet50-FPN is ahead on 17 of 20 classes; MobileNetV3-FPN is ahead on <code>train</code> (0.8814 against 0.8595), <code>boat</code> (0.6824 against 0.6807) and <code>motorbike</code> (0.8524 against 0.8522).</em>
+  <em>Figure 8. Per-class AP@0.5 on the test split, from the two report JSONs. ResNet50-FPN is ahead on 17 of 20 classes; MobileNetV3-FPN is ahead on <code>train</code> (0.8814 against 0.8595), <code>boat</code> (0.6824 against 0.6807) and <code>motorbike</code> (0.8524 against 0.8522).</em>
 </p>
 
 ### Per-class average precision
@@ -275,7 +282,7 @@ The ResNet-50 checkpoint was analysed on a sample of the test split to find out 
   <img src="docs/figures/error_buckets.png" alt="Left: share of detections in each error bucket. Right: share of ground-truth objects in each error bucket" width="100%">
 </p>
 <p align="center">
-  <em>Figure 8. The same buckets as a share of each side's total. The detection side and the object side are counted separately, so each panel sums to its own total.</em>
+  <em>Figure 9. The same buckets as a share of each side's total. The detection side and the object side are counted separately, so each panel sums to its own total.</em>
 </p>
 
 At a score threshold of 0.5 the detector reaches precision 0.7169 and recall 0.8684 on this sample. Most of the error mass is not lost objects: 92.0% of ground-truth objects are found with a correct box and 3.3% are missed outright. On the detection side the two largest buckets are imprecise boxes (10.8%) and confident detections on background (9.2%), which together are 20.0% of everything the model keeps. The weakness is box precision and RPN sensitivity to object-like texture, not a failure to see objects.
@@ -296,7 +303,7 @@ Objects under 32x32 px are missed 13.2% of the time against 1.1% for objects abo
   <img src="docs/figures/error_confusions.png" alt="Heatmap of class confusions at IoU 0.5 or higher, ground-truth class against predicted class" width="68%">
 </p>
 <p align="center">
-  <em>Figure 9. Class confusions at IoU >= 0.5, showing every pair that occurs at least twice in <code>stats.json</code>. The pairs are semantically adjacent: chair with sofa and diningtable, horse with cow, dog with cat.</em>
+  <em>Figure 10. Class confusions at IoU >= 0.5, showing every pair that occurs at least twice in <code>stats.json</code>. The pairs are semantically adjacent: chair with sofa and diningtable, horse with cow, dog with cat.</em>
 </p>
 
 ### Annotated examples
@@ -337,7 +344,7 @@ mobilenet_v3/mobilenet_v3_best.pth   e73adfd7758b462c56629f82adb06e3ca00a8cf4446
 
 **How the timings were taken.** `src/evaluate.py` starts its timer before the evaluation loop and stops it after the last image has been scored, so `eval_time_sec` covers dataloading, the forward pass, and the matching plus average-precision computation over the whole split. It is an end-to-end evaluation cost, not a single-image latency benchmark: no per-image p50 or p95 was recorded, and no warmup iterations were excluded. The device and software stack are recorded in each report's `env` block: Tesla T4, CUDA, Python 3.13.16, torch 2.11.0+cu130, torchvision 0.26.0+cu130.
 
-No CPU latency numbers are recorded in this repository, and the Space serves the Gradio app on CPU, so the table above describes GPU evaluation only.
+No CPU timing is stored in the repository: both apps display a per-request latency at run time but write nothing to disk, so the table above describes GPU evaluation only, and the Space serves the Gradio app on CPU.
 
 **What the numbers say.** MobileNetV3-FPN is 6.10x faster end to end while giving up 4.06 mAP points, and it holds 54% fewer parameters. Both ran on a single Tesla T4, and the checkpoints are small enough to ship in a Hugging Face model repository: 158.4 MiB and 72.9 MiB.
 
@@ -345,7 +352,7 @@ No CPU latency numbers are recorded in this repository, and the Space serves the
   <img src="docs/figures/parameter_breakdown.png" alt="Bar chart of parameter counts per component for both backbones" width="86%">
 </p>
 <p align="center">
-  <em>Figure 10. Parameter counts per component, summed from the tensors in each checkpoint. The box head is identical in both models and is the second largest block in each.</em>
+  <em>Figure 11. Parameter counts per component, summed from the tensors in each checkpoint. The box head is identical in both models and is the second largest block in each.</em>
 </p>
 
 ---
@@ -511,7 +518,7 @@ The script, the write-up and the annotated images live on the `feat/error-analys
 
 1. **Trained on VOC 2007 `train` only.** 2,501 images, one dataset, 12 epochs. The paper rows that reach 73.2% use VOC 2007 `trainval` plus VOC 2012 `trainval`, several times the images used here. The 69.9% row is the fair reference, and no attempt was made to match the paper's multi-dataset setting.
 2. **Both backbones start from COCO weights.** This is transfer learning, not training from scratch, and the comparison against the paper's VGG-16 from ImageNet is therefore not like for like either.
-3. **One seed per backbone.** There is no multi-seed run, so the 4.06-point gap between the two backbones has no variance estimate attached, and no per-image predictions were saved, so no paired significance test was run.
+3. **One seed per backbone.** There is no multi-seed run, so the 4.06-point gap between the two backbones has no variance estimate attached, and no per-image detection records for the full split were kept, so no paired significance test was run.
 4. **The error analysis covers 500 of the 4,952 test images.** It is a uniform sample with a fixed seed and it reproduces the published mAP closely (0.8023 against 0.7984), but per-class figures for the rare classes are noisy by construction, and the sample is not the full split.
 5. **Evaluation is at a single operating point for precision and recall.** The precision and recall quoted in the error analysis are measured at a score threshold of 0.5. The mAP figures integrate over all thresholds and are unaffected, but the precision and recall are not threshold-free.
 6. **No latency benchmark at the level a deployment would need.** The only timings recorded are whole-split evaluation times on a Tesla T4. There is no warmup, no per-image percentile, no CPU measurement and no batch-size sweep in the repository.
@@ -526,4 +533,4 @@ The script, the write-up and the annotated images live on the `feat/error-analys
 2. Tsung-Yi Lin, Piotr Dollar, Ross Girshick, Kaiming He, Bharath Hariharan, Serge Belongie. *Feature Pyramid Networks for Object Detection.* [arXiv:1612.03144](https://arxiv.org/abs/1612.03144). The FPN neck used by both backbones.
 3. M. Everingham, L. Van Gool, C. K. I. Williams, J. Winn, A. Zisserman. *The PASCAL Visual Object Classes Challenge 2007 (VOC2007) Results.* [Challenge page](http://host.robots.ox.ac.uk/pascal/VOC/voc2007/). This is the citation the challenge page itself asks users of the data to include.
 4. torchvision detection models: [`fasterrcnn_resnet50_fpn`](https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_resnet50_fpn.html) and [`fasterrcnn_mobilenet_v3_large_fpn`](https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_mobilenet_v3_large_fpn.html).
-5. Published weights: [AbdelazizElbanna/fasterrcnn-voc2007](https://huggingface.co/AbdelazizElbanna/fasterrcnn-voc2007) on the Hugging Face Hub. `src/constants.py` spells the owner `AbdelzizElbanna`; the Hub redirects that spelling to the canonical repository, so the download works as written in the code.
+5. Published weights: [AbdelazizElbanna/fasterrcnn-voc2007](https://huggingface.co/AbdelazizElbanna/fasterrcnn-voc2007) on the Hugging Face Hub, where both checkpoints and their `history.json` files are published.
