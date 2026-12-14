@@ -1,9 +1,10 @@
-"""Gradio web app for PASCAL VOC 2007 Faster R-CNN (HF CPU Basic & local CUDA)."""
+"""Gradio web app for PASCAL VOC 2007 Faster R-CNN (CPU default + optional ZeroGPU)."""
 
 from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -11,6 +12,18 @@ import gradio as gr
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import torch
+
+try:
+    import spaces
+except ImportError:
+    class _DummySpaces:
+        @staticmethod
+        def GPU(duration=15):
+            def decorator(fn):
+                return fn
+            return decorator
+
+    spaces = _DummySpaces()
 
 # Ensure repo root is on sys.path whether invoked as `python app/gradio_app.py` or `gradio ...`.
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +89,7 @@ CUSTOM_CSS = """
 """
 
 _MODEL_CACHE: dict[str, tuple] = {}
+_MODEL_LOCK = threading.Lock()
 
 
 def get_model(backbone: str):
@@ -87,15 +101,16 @@ def get_model(backbone: str):
 
 def _infer(backbone: str, image: Image.Image | np.ndarray, score_thresh: float):
     """Run inference on the cached model under torch.inference_mode()."""
-    model, meta = get_model(backbone)
-    with torch.inference_mode():
-        detections, latency_ms = predict_image(
-            model,
-            image,
-            device=meta["device"],
-            score_thresh=score_thresh,
-        )
-    return detections, latency_ms, meta, meta["device"]
+    with _MODEL_LOCK:
+        model, meta = get_model(backbone)
+        with torch.inference_mode():
+            detections, latency_ms = predict_image(
+                model,
+                image,
+                device=DEVICE,
+                score_thresh=score_thresh,
+            )
+    return detections, latency_ms, meta, DEVICE
 
 
 def _resize_max_side(frame_rgb: np.ndarray, max_side: int = 640) -> np.ndarray:
@@ -176,15 +191,15 @@ def _overlay_fps_badge(frame_rgb: np.ndarray, fps: float, det_count: int) -> np.
     return np.asarray(img)
 
 
-def run_single(image: Image.Image | None, model_label: str, score_thresh: float):
-    """Run Single Model detection and return annotated image, KPIs, table, and AP breakdown."""
-    if image is None:
-        return None, _render_kpi_html([("Status", "Upload or select an image")]), [], []
-
-    backbone = MODEL_OPTIONS[model_label]
-    detections, latency_ms, meta, run_device = _infer(backbone, image, score_thresh)
+def _format_single_outputs(
+    image: Image.Image,
+    detections: list[dict],
+    latency_ms: float,
+    meta: dict,
+    run_device: str,
+):
+    """Format annotated image, KPI cards, detections table, and AP table."""
     annotated = draw_detections(image, detections)
-
     kpis = _render_kpi_html([
         ("Objects Detected", str(len(detections))),
         ("Inference Latency", f"{latency_ms:.1f} ms"),
@@ -197,6 +212,45 @@ def run_single(image: Image.Image | None, model_label: str, score_thresh: float)
         _format_detections_rows(detections),
         _format_per_class_ap(meta),
     )
+
+
+def run_single(image: Image.Image | None, model_label: str, score_thresh: float):
+    """Run Single Model detection on default DEVICE (CPU on HF Spaces, CUDA locally)."""
+    if image is None:
+        return None, _render_kpi_html([("Status", "Upload or select an image")]), [], []
+
+    backbone = MODEL_OPTIONS[model_label]
+    detections, latency_ms, meta, run_device = _infer(backbone, image, score_thresh)
+    return _format_single_outputs(image, detections, latency_ms, meta, run_device)
+
+
+@spaces.GPU(duration=15)
+def run_single_gpu(image: Image.Image | None, model_label: str, score_thresh: float):
+    """Run Single Model detection on ZeroGPU (or local CUDA) on demand."""
+    if image is None:
+        return None, _render_kpi_html([("Status", "Upload or select an image")]), [], []
+
+    backbone = MODEL_OPTIONS[model_label]
+    with _MODEL_LOCK:
+        model, meta = get_model(backbone)
+        gpu_device = "cuda" if torch.cuda.is_available() else "cpu"
+        if gpu_device != DEVICE:
+            model.to(gpu_device)
+        try:
+            with torch.inference_mode():
+                detections, latency_ms = predict_image(
+                    model,
+                    image,
+                    device=gpu_device,
+                    score_thresh=score_thresh,
+                )
+        finally:
+            if gpu_device != DEVICE:
+                model.to(DEVICE)
+            if gpu_device == "cuda":
+                torch.cuda.empty_cache()
+
+    return _format_single_outputs(image, detections, latency_ms, meta, gpu_device)
 
 
 def run_compare(image: Image.Image | None, score_thresh: float):
@@ -283,7 +337,9 @@ def build_demo() -> gr.Blocks:
                             step=0.05,
                             label="Confidence Threshold",
                         )
-                        s_btn = gr.Button("Detect Objects", variant="primary")
+                        with gr.Row():
+                            s_btn = gr.Button("Detect Objects", variant="primary")
+                            s_gpu_btn = gr.Button("⚡ Run on ZeroGPU", variant="secondary")
                         if EXAMPLE_IMAGES:
                             gr.Examples(
                                 examples=EXAMPLE_IMAGES,
@@ -315,6 +371,7 @@ def build_demo() -> gr.Blocks:
                 s_inputs = [s_input, s_backbone, s_thresh]
                 s_outputs = [s_output, s_kpis, s_table, s_ap_table]
                 s_btn.click(run_single, inputs=s_inputs, outputs=s_outputs)
+                s_gpu_btn.click(run_single_gpu, inputs=s_inputs, outputs=s_outputs)
                 s_input.change(run_single, inputs=s_inputs, outputs=s_outputs)
                 s_backbone.change(run_single, inputs=s_inputs, outputs=s_outputs)
                 s_thresh.change(run_single, inputs=s_inputs, outputs=s_outputs)
