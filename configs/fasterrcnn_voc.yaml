@@ -1,0 +1,33 @@
+# Training settings for Faster R-CNN on PASCAL VOC 2007.
+#
+# Every value below is the value src/train.py and src/model.py already ran with
+# before this file existed. A command-line flag overrides the file, and the file
+# itself is optional: without it the training script falls back to these same
+# values.
+
+# Model
+backbone: resnet50                 # resnet50 | mobilenet_v3
+min_size: 600                      # torchvision detector resize, short side
+max_size: 1000                     # torchvision detector resize, long side
+
+# Data
+voc_root: data/VOCdevkit/VOC2007   # holds JPEGImages/, Annotations/, ImageSets/Main/
+train_split: train                 # train | trainval
+val_split: val                     # val | test
+num_workers: 2
+
+# Optimisation
+epochs: 12
+batch_size: 4
+optimizer: SGD
+lr: 0.005
+momentum: 0.9
+weight_decay: 0.0005
+scheduler: StepLR
+lr_step_size_fraction: 0.7         # step_size = max(1, int(epochs * lr_step_size_fraction))
+lr_gamma: 0.1
+
+# Runtime
+device: auto                       # auto | cpu | cuda
+weights_dir: weights               # checkpoints are written to <weights_dir>/<backbone>/
+seed: 42
