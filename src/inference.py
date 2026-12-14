@@ -5,21 +5,46 @@ Inference utilities and smart weight loader (Local -> Hugging Face Hub fallback)
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from torchvision.transforms.functional import to_tensor
 
 from src.constants import HF_REPO_ID, IDX_TO_CLASS, WEIGHTS_DIR
 from src.model import VOCFasterRCNN
 
-# Distinct readable colors cycled across the 20 VOC classes
+# 20 fixed, bold, high-contrast colors mapped deterministically to VOC classes 1..20
 _PALETTE = [
-    "#e6194b", "#3cb44b", "#ffe119", "#4363d8", "#f58231",
-    "#911eb4", "#42d4f4", "#f032e6", "#bfef45", "#fabed4",
-    "#469990", "#dcbeff", "#9a6324", "#800000", "#aaffc3",
-    "#808000", "#ffd8b1", "#000075", "#a9a9a9", "#0082c8",
+    "#E6194B", "#16A34A", "#2563EB", "#FACC15", "#F97316",
+    "#06B6D4", "#D946EF", "#84CC16", "#7C3AED", "#EC4899",
+    "#0D9488", "#DC2626", "#1D4ED8", "#EA580C", "#00E5FF",
+    "#22C55E", "#A855F7", "#EAB308", "#0284C7", "#9333EA",
 ]
+
+
+def _contrast_text_color(hex_color: str) -> str:
+    """Return black or white text color based on background perceived luminance."""
+    r = int(hex_color[1:3], 16)
+    g = int(hex_color[3:5], 16)
+    b = int(hex_color[5:7], 16)
+    luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+    return "#000000" if luminance > 0.52 else "#FFFFFF"
+
+
+def _get_font(image_size: tuple[int, int]) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Return a readable scaled font with system DejaVuSans -> default fallback."""
+    font_size = max(14, min(image_size) // 32)
+    for path in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ):
+        if Path(path).exists():
+            return ImageFont.truetype(path, size=font_size)
+    try:
+        return ImageFont.load_default(size=font_size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def resolve_weights_path(backbone: str, force_hub: bool = False) -> tuple[Path, str]:
@@ -66,12 +91,16 @@ def load_trained_model(
 @torch.no_grad()
 def predict_image(
     model: VOCFasterRCNN,
-    image: Image.Image,
+    image: Image.Image | np.ndarray,
     device: str,
     score_thresh: float = 0.5,
 ) -> tuple[list[dict], float]:
-    """Run detection on a PIL image and return filtered detections + latency (ms)."""
-    img_tensor = to_tensor(image.convert("RGB")).to(device)
+    """Run detection on a PIL image or RGB uint8 ndarray and return detections + latency (ms)."""
+    if isinstance(image, np.ndarray):
+        rgb_input = image if image.flags.writeable else image.copy()
+    else:
+        rgb_input = image.convert("RGB")
+    img_tensor = to_tensor(rgb_input).to(device)
 
     if str(device).startswith("cuda"):
         torch.cuda.synchronize()
@@ -100,23 +129,35 @@ def predict_image(
     return detections, latency_ms
 
 
-def draw_detections(image: Image.Image, detections: list[dict]) -> Image.Image:
-    """Draw bounding boxes and confidence labels onto a copy of the PIL image."""
-    annotated = image.convert("RGB").copy()
+def draw_detections(
+    image: Image.Image | np.ndarray,
+    detections: list[dict],
+) -> Image.Image | np.ndarray:
+    """Draw bold bounding boxes and auto-contrast labels onto a PIL image or RGB ndarray."""
+    is_numpy = isinstance(image, np.ndarray)
+    annotated = Image.fromarray(image) if is_numpy else image.convert("RGB").copy()
     draw = ImageDraw.Draw(annotated)
-    line_w = max(2, min(annotated.size) // 220)
+    line_w = max(3, min(annotated.size) // 160)
+    font = _get_font(annotated.size)
+    font_size = getattr(font, "size", 14)
+    pad_x = max(5, font_size // 3)
+    pad_y = max(3, font_size // 5)
 
     for det in detections:
         x1, y1, x2, y2 = det["box"]
         color = _PALETTE[(det["class_id"] - 1) % len(_PALETTE)]
+        text_color = _contrast_text_color(color)
         text = f"{det['label']} {det['score']:.2f}"
 
         draw.rectangle([x1, y1, x2, y2], outline=color, width=line_w)
 
-        tb = draw.textbbox((0, 0), text)
+        tb = draw.textbbox((0, 0), text, font=font)
         tw, th = tb[2] - tb[0], tb[3] - tb[1]
-        ty = max(0, y1 - th - 6)
-        draw.rectangle([x1, ty, x1 + tw + 8, ty + th + 6], fill=color)
-        draw.text((x1 + 4, ty + 2), text, fill="white")
+        pill_w = tw + 2 * pad_x
+        pill_h = th + 2 * pad_y
+        px = max(0.0, min(x1, annotated.width - pill_w))
+        py = max(0.0, y1 - pill_h)
+        draw.rectangle([px, py, px + pill_w, py + pill_h], fill=color)
+        draw.text((px + pad_x - tb[0], py + pad_y - tb[1]), text, fill=text_color, font=font)
 
-    return annotated
+    return np.asarray(annotated) if is_numpy else annotated
