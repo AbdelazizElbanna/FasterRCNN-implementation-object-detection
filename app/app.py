@@ -58,22 +58,27 @@ def _inject_styles() -> None:
         """
         <style>
         .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2rem;
+            padding-top: 1.0rem;
+            padding-bottom: 1.2rem;
+        }
+        h1 {
+            font-size: 1.85rem !important;
+            padding-bottom: 0.15rem !important;
+            margin-bottom: 0.1rem !important;
         }
         .badge-row {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.5rem;
-            margin: 0.25rem 0 1rem 0;
+            gap: 0.45rem;
+            margin: 0.15rem 0 0.55rem 0;
         }
         .model-badge {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
-            padding: 0.28rem 0.72rem;
+            gap: 0.35rem;
+            padding: 0.2rem 0.65rem;
             border-radius: 999px;
-            font-size: 0.84rem;
+            font-size: 0.8rem;
             font-weight: 600;
             border: 1px solid rgba(128, 128, 128, 0.28);
             background: rgba(128, 128, 128, 0.08);
@@ -85,10 +90,44 @@ def _inject_styles() -> None:
             color: #16A34A;
         }
         div[data-testid="stMetric"] {
-            padding: 0.65rem 0.9rem;
-            border-radius: 0.6rem;
+            padding: 0.45rem 0.75rem;
+            border-radius: 0.55rem;
             border: 1px solid rgba(128, 128, 128, 0.2);
             background: rgba(128, 128, 128, 0.04);
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.25rem !important;
+        }
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin: 0.15rem 0 0.1rem 0;
+            text-align: center;
+        }
+        .panel-meta {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            text-align: center;
+            margin: 0 0 0.4rem 0;
+        }
+        /* Shrink-wrap image box tightly around the image, center it, and keep it responsive */
+        div[data-testid="stImage"],
+        div[data-testid="stImageContainer"] {
+            width: fit-content !important;
+            max-width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+        div[data-testid="stImage"] img,
+        div[data-testid="stImageContainer"] img {
+            max-height: 44vh !important;
+            width: auto !important;
+            max-width: 100% !important;
+            height: auto !important;
+            object-fit: contain !important;
+            display: block;
+            border-radius: 0.45rem;
+            border: 1px solid rgba(128, 128, 128, 0.22);
         }
         </style>
         """,
@@ -257,18 +296,36 @@ def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple]:
     live_backbone = MODEL_OPTIONS[live_label]
     live_model, live_meta = get_model(live_backbone)
 
-    ctx = webrtc_streamer(
-        key="voc-live-camera",
-        mode=WebRtcMode.SENDRECV,
-        rtc_configuration=RTC_CONFIGURATION,
-        media_stream_constraints={"video": True, "audio": False},
-        video_processor_factory=lambda: VOCVideoProcessor(
-            model=live_model,
-            device=live_meta["device"],
-            score_thresh=score_thresh,
-        ),
-        async_processing=True,
-    )
+    _, col_cam, _ = st.columns([1, 2.4, 1])
+    with col_cam:
+        ctx = webrtc_streamer(
+            key="voc-live-camera",
+            mode=WebRtcMode.SENDRECV,
+            rtc_configuration=RTC_CONFIGURATION,
+            media_stream_constraints={
+                "video": {"width": {"ideal": 640}, "height": {"ideal": 480}},
+                "audio": False,
+            },
+            video_html_attrs={
+                "autoPlay": True,
+                "controls": True,
+                "style": {
+                    "width": "100%",
+                    "maxWidth": "640px",
+                    "maxHeight": "440px",
+                    "objectFit": "contain",
+                    "display": "block",
+                    "margin": "0 auto",
+                    "borderRadius": "0.5rem",
+                },
+            },
+            video_processor_factory=lambda: VOCVideoProcessor(
+                model=live_model,
+                device=live_meta["device"],
+                score_thresh=score_thresh,
+            ),
+            async_processing=True,
+        )
 
     if ctx.video_processor:
         ctx.video_processor.update_settings(
@@ -284,6 +341,38 @@ def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple]:
     return live_label, (live_model, live_meta)
 
 
+def _pick_next_sample(local_samples: list[Path]) -> None:
+    """Select a different random local VOC sample before the script rerenders."""
+    current = st.session_state.get("voc_sample_path")
+    candidates = [p for p in local_samples if p != current] or local_samples
+    st.session_state["voc_sample_path"] = random.choice(candidates)
+
+
+def _render_original_panel(
+    image: Image.Image,
+    sample_label: str,
+    local_samples: list[Path] | None,
+    key_suffix: str,
+) -> None:
+    """Render a compact centered original image panel with optional sample button underneath."""
+    st.markdown('<div class="panel-title">Original Image</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="panel-meta">{sample_label} · {image.width}×{image.height}</div>',
+        unsafe_allow_html=True,
+    )
+    st.image(image, width="content")
+    if local_samples:
+        _, btn_col, _ = st.columns([1, 2, 1])
+        with btn_col:
+            st.button(
+                "Pick Another Sample",
+                key=f"pick_sample_{key_suffix}",
+                on_click=_pick_next_sample,
+                args=(local_samples,),
+                width="stretch",
+            )
+
+
 def _render_single_mode(
     image: Image.Image,
     model_label: str,
@@ -291,8 +380,10 @@ def _render_single_mode(
     meta: dict,
     score_thresh: float,
     image_stem: str,
+    sample_label: str,
+    local_samples: list[Path] | None,
 ) -> None:
-    """Run and render Single Model inference results."""
+    """Run and render Single Model inference results in a compact viewport-friendly layout."""
     detections, latency_ms = predict_image(
         model,
         image,
@@ -301,39 +392,54 @@ def _render_single_mode(
     )
     annotated = draw_detections(image, detections)
 
-    kpi1, kpi2, kpi3 = st.columns(3)
-    kpi1.metric("Objects Detected", len(detections))
-    kpi2.metric("Inference Latency", f"{latency_ms:.1f} ms")
-    kpi3.metric("Val mAP@0.5", _format_map(meta.get("mAP@0.5")))
-
-    col_orig, col_ann = st.columns(2)
+    col_orig, col_ann = st.columns(2, gap="medium")
     with col_orig:
-        st.subheader("Original Image")
-        st.image(image, width="stretch")
+        _render_original_panel(
+            image=image,
+            sample_label=sample_label,
+            local_samples=local_samples,
+            key_suffix="single",
+        )
     with col_ann:
-        st.subheader(f"Detections ({model_label})")
-        st.image(annotated, width="stretch")
+        st.markdown(
+            f'<div class="panel-title">Detections — {model_label}</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="panel-meta">'
+            f'Objects: <b>{len(detections)}</b> · '
+            f'Latency: <b>{latency_ms:.1f} ms</b> · '
+            f'Val mAP@0.5: <b>{_format_map(meta.get("mAP@0.5"))}</b>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        st.image(annotated, width="content")
+        _, dl_col, _ = st.columns([1, 2, 1])
+        with dl_col:
+            st.download_button(
+                label="Download Annotated PNG",
+                data=_image_to_png_bytes(annotated),
+                file_name=f"{image_stem}_{meta['backbone']}_annotated.png",
+                mime="image/png",
+                width="stretch",
+            )
 
-    st.download_button(
-        label="Download Annotated PNG",
-        data=_image_to_png_bytes(annotated),
-        file_name=f"{image_stem}_{meta['backbone']}_annotated.png",
-        mime="image/png",
-    )
-
-    st.subheader("Detections")
-    _render_detections_table(detections)
-
-    per_class_ap = meta.get("per_class_ap") or {}
-    if per_class_ap:
-        with st.expander("Per-Class AP@0.5 Breakdown (Validation Checkpoint)"):
-            ap_rows = [
-                {"Class": cls_name, "AP@0.5": f"{ap * 100:.2f}%"}
-                for cls_name, ap in sorted(
-                    per_class_ap.items(), key=lambda item: item[1], reverse=True
-                )
-            ]
-            st.dataframe(ap_rows, width="stretch", hide_index=True)
+    st.divider()
+    tbl_col, ap_col = st.columns([1.4, 1], gap="medium")
+    with tbl_col:
+        st.markdown(f"**Detections ({len(detections)})**")
+        _render_detections_table(detections)
+    with ap_col:
+        per_class_ap = meta.get("per_class_ap") or {}
+        if per_class_ap:
+            with st.expander("Per-Class AP@0.5 (Validation Checkpoint)", expanded=False):
+                ap_rows = [
+                    {"Class": cls_name, "AP@0.5": f"{ap * 100:.2f}%"}
+                    for cls_name, ap in sorted(
+                        per_class_ap.items(), key=lambda item: item[1], reverse=True
+                    )
+                ]
+                st.dataframe(ap_rows, width="stretch", hide_index=True)
 
 
 def _render_compare_mode(
@@ -341,15 +447,25 @@ def _render_compare_mode(
     loaded_models: dict[str, tuple],
     score_thresh: float,
     image_stem: str,
+    sample_label: str,
+    local_samples: list[Path] | None,
 ) -> None:
-    """Run and render side-by-side comparison of ResNet50-FPN and MobileNetV3-FPN."""
-    with st.expander("Original Image", expanded=False):
-        st.image(image, width="stretch")
+    """Run and render 3-column comparison: Original | ResNet50-FPN | MobileNetV3-FPN."""
+    col_orig, col_r50, col_mv3 = st.columns(3, gap="medium")
 
-    cols = st.columns(2)
-    for col, (model_label, (model, meta)) in zip(cols, loaded_models.items()):
+    with col_orig:
+        _render_original_panel(
+            image=image,
+            sample_label=sample_label,
+            local_samples=local_samples,
+            key_suffix="compare",
+        )
+
+    table_results: list[tuple[str, list[dict]]] = []
+    for col, (model_label, (model, meta)) in zip(
+        (col_r50, col_mv3), loaded_models.items()
+    ):
         with col:
-            st.subheader(model_label)
             detections, latency_ms = predict_image(
                 model,
                 image,
@@ -357,26 +473,45 @@ def _render_compare_mode(
                 score_thresh=score_thresh,
             )
             annotated = draw_detections(image, detections)
+            table_results.append((model_label, detections))
 
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Objects", len(detections))
-            m2.metric("Latency", f"{latency_ms:.1f} ms")
-            m3.metric("Val mAP@0.5", _format_map(meta.get("mAP@0.5")))
-
-            st.image(annotated, width="stretch")
-            st.download_button(
-                label=f"Download {model_label} PNG",
-                data=_image_to_png_bytes(annotated),
-                file_name=f"{image_stem}_{meta['backbone']}_annotated.png",
-                mime="image/png",
-                key=f"download_{meta['backbone']}",
+            st.markdown(
+                f'<div class="panel-title">{model_label}</div>',
+                unsafe_allow_html=True,
             )
+            st.markdown(
+                f'<div class="panel-meta">'
+                f'Objects: <b>{len(detections)}</b> · '
+                f'<b>{latency_ms:.1f} ms</b> · '
+                f'mAP@0.5: <b>{_format_map(meta.get("mAP@0.5"))}</b>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+            st.image(annotated, width="content")
+            _, dl_col, _ = st.columns([0.6, 2.8, 0.6])
+            with dl_col:
+                st.download_button(
+                    label=f"Download {model_label} PNG",
+                    data=_image_to_png_bytes(annotated),
+                    file_name=f"{image_stem}_{meta['backbone']}_annotated.png",
+                    mime="image/png",
+                    key=f"download_{meta['backbone']}",
+                    width="stretch",
+                )
+
+    st.divider()
+    tbl_cols = st.columns(2, gap="medium")
+    for col, (model_label, detections) in zip(tbl_cols, table_results):
+        with col:
+            st.markdown(f"**{model_label} Detections ({len(detections)})**")
             _render_detections_table(detections)
 
 
 def _render_image_detection_tab(score_thresh: float) -> dict[str, tuple]:
     """Render the static image detection & model comparison tab."""
-    ctrl_col1, ctrl_col2 = st.columns([1, 1])
+    local_samples = list_local_voc_samples()
+
+    ctrl_col1, ctrl_col2, ctrl_col3 = st.columns([1.2, 1.35, 1.0])
     with ctrl_col1:
         inference_mode = st.radio(
             "Inference Mode",
@@ -384,9 +519,19 @@ def _render_image_detection_tab(score_thresh: float) -> dict[str, tuple]:
             horizontal=True,
         )
 
+    if local_samples:
+        with ctrl_col2:
+            input_source = st.radio(
+                "Image Input",
+                options=["Upload Image", "Random Local VOC Sample"],
+                horizontal=True,
+            )
+    else:
+        input_source = "Upload Image"
+
     selected_model_label = "ResNet50-FPN"
     if inference_mode == "Single Model":
-        with ctrl_col2:
+        with ctrl_col3:
             selected_model_label = st.selectbox(
                 "Model Backbone",
                 options=list(MODEL_OPTIONS.keys()),
@@ -400,46 +545,32 @@ def _render_image_detection_tab(score_thresh: float) -> dict[str, tuple]:
         for label, backbone in MODEL_OPTIONS.items():
             loaded_models[label] = get_model(backbone)
 
-    local_samples = list_local_voc_samples()
     input_image: Image.Image | None = None
     image_stem = "uploaded_image"
-
-    if local_samples:
-        input_source = st.radio(
-            "Image Input",
-            options=["Upload Image", "Random Local VOC Sample"],
-            horizontal=True,
-        )
-    else:
-        input_source = "Upload Image"
+    sample_label = "Uploaded"
+    active_local_samples: list[Path] | None = None
 
     if input_source == "Upload Image":
         uploaded_file = st.file_uploader(
             "Upload an image (JPG / PNG)",
             type=["jpg", "jpeg", "png"],
+            label_visibility="collapsed",
         )
         if uploaded_file is not None:
             input_image = Image.open(uploaded_file).convert("RGB")
             image_stem = Path(uploaded_file.name).stem
+            sample_label = uploaded_file.name
     else:
         if (
             "voc_sample_path" not in st.session_state
             or st.session_state["voc_sample_path"] not in local_samples
         ):
             st.session_state["voc_sample_path"] = random.choice(local_samples)
-
-        col_btn, col_name = st.columns([1, 3])
-        with col_btn:
-            if st.button("Pick Another Sample"):
-                current = st.session_state["voc_sample_path"]
-                candidates = [p for p in local_samples if p != current] or local_samples
-                st.session_state["voc_sample_path"] = random.choice(candidates)
         sample_path: Path = st.session_state["voc_sample_path"]
-        with col_name:
-            st.caption(f"Current VOC sample: `{sample_path.name}`")
-
         input_image = Image.open(sample_path).convert("RGB")
         image_stem = sample_path.stem
+        sample_label = f"VOC sample: <code>{sample_path.name}</code>"
+        active_local_samples = local_samples
 
     if input_image is None:
         st.info("Upload a JPG or PNG image to run object detection.")
@@ -454,6 +585,8 @@ def _render_image_detection_tab(score_thresh: float) -> dict[str, tuple]:
             meta=meta,
             score_thresh=score_thresh,
             image_stem=image_stem,
+            sample_label=sample_label,
+            local_samples=active_local_samples,
         )
     else:
         _render_compare_mode(
@@ -461,6 +594,8 @@ def _render_image_detection_tab(score_thresh: float) -> dict[str, tuple]:
             loaded_models=loaded_models,
             score_thresh=score_thresh,
             image_stem=image_stem,
+            sample_label=sample_label,
+            local_samples=active_local_samples,
         )
 
     return loaded_models
