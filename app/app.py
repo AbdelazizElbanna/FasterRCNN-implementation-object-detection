@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import io
+import os
 import random
+import socket
+import struct
 import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import av
 import numpy as np
@@ -28,13 +32,84 @@ MODEL_OPTIONS: dict[str, str] = {
     "MobileNetV3-FPN": "mobilenet_v3",
 }
 
-RTC_CONFIGURATION = {
-    "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}],
-}
-
 INDOOR_VOC_HINT = (
     "person, chair, bottle, tvmonitor, diningtable, pottedplant, sofa"
 )
+
+
+@st.cache_data(ttl=120)
+def _stun_reachable(
+    host: str = "stun.l.google.com", port: int = 19302, timeout: float = 0.6
+) -> bool:
+    """Return True if a public STUN server replies to a UDP Binding Request."""
+    req = struct.pack("!HHI", 0x0001, 0, 0x2112A442) + os.urandom(12)
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_UNSPEC, socket.SOCK_DGRAM)
+    except OSError:
+        return False
+
+    for family, socktype, proto, _, sockaddr in infos:
+        try:
+            with socket.socket(family, socktype, proto) as sock:
+                sock.settimeout(timeout)
+                sock.sendto(req, sockaddr)
+                data, _ = sock.recvfrom(2048)
+                if len(data) >= 20:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _is_local_loopback_request() -> bool:
+    """Return True when browser and Streamlit server run on the same local machine."""
+    if os.environ.get("SPACE_ID"):
+        return False
+    headers = {k.lower(): v for k, v in st.context.headers.items()}
+    if headers.get("x-forwarded-host"):
+        return False
+    forwarded_for = headers.get("x-forwarded-for", "").split(",")[0].strip().lower()
+    if forwarded_for and forwarded_for not in {"127.0.0.1", "::1", "localhost"}:
+        return False
+    raw_host = headers.get("host", "").strip()
+    hostname = (urlsplit(f"//{raw_host}").hostname or "").lower()
+    return hostname in {"localhost", "127.0.0.1", "::1"}
+
+
+def _enable_loopback_ice_fallback() -> None:
+    """Allow aioice to fall back to loopback when Wi-Fi/Ethernet is completely off."""
+    import aioice.ice as aioice_ice
+
+    if getattr(aioice_ice, "_voc_loopback_patched", False):
+        return
+
+    orig_get_host_addresses = aioice_ice.get_host_addresses
+
+    def _get_host_addresses_with_loopback(use_ipv4: bool, use_ipv6: bool) -> list[str]:
+        addrs = orig_get_host_addresses(use_ipv4, use_ipv6)
+        if not addrs:
+            if use_ipv4:
+                addrs.append("127.0.0.1")
+            if use_ipv6:
+                addrs.append("::1")
+        return addrs
+
+    aioice_ice.get_host_addresses = _get_host_addresses_with_loopback
+    aioice_ice._voc_loopback_patched = True
+
+
+def _get_rtc_configuration() -> dict | None:
+    """Skip STUN on local/offline runs; auto-use STUN/TURN remotely in production."""
+    if _is_local_loopback_request():
+        return {"iceServers": []}
+    has_turn_env = any(
+        os.environ.get(var)
+        for var in ("HF_TOKEN", "CLOUDFLARE_TURN_KEY_ID", "TWILIO_ACCOUNT_SID")
+    )
+    if has_turn_env or _stun_reachable():
+        # Returning None lets streamlit-webrtc auto-select Cloudflare/Twilio/HF TURN or Google STUN.
+        return None
+    return {"iceServers": []}
 
 
 @st.cache_resource(show_spinner="Loading model weights...")
@@ -278,8 +353,76 @@ def _render_detections_table(detections: list[dict]) -> None:
         st.info("No objects detected above the current confidence threshold.")
 
 
-def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple]:
-    """Render the real-time WebRTC webcam detection tab."""
+def _can_use_local_cv2() -> bool:
+    """Use direct OpenCV capture on localhost so live mode never depends on WebRTC/network."""
+    if not _is_local_loopback_request():
+        return False
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _stream_local_camera(
+    frame_placeholder,
+    model,
+    device: str,
+    score_thresh: float,
+) -> None:
+    """Stream /dev/video0 directly via OpenCV (zero WebRTC, zero STUN, works fully offline)."""
+    import cv2
+
+    cap = cv2.VideoCapture(0)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+    if not cap.isOpened():
+        cap.release()
+        frame_placeholder.error(
+            "Could not open local webcam (device 0). "
+            "Make sure no other app is using the camera."
+        )
+        return
+
+    last_ts: float | None = None
+    ema_fps = 0.0
+    try:
+        while True:
+            ok, frame_bgr = cap.read()
+            if not ok:
+                frame_placeholder.warning("Webcam stopped returning frames.")
+                break
+
+            frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+            detections, latency_ms = predict_image(
+                model,
+                frame_rgb,
+                device=device,
+                score_thresh=score_thresh,
+            )
+
+            now = time.perf_counter()
+            if last_ts is not None:
+                inst_fps = 1.0 / max(now - last_ts, 1e-4)
+                ema_fps = (
+                    inst_fps if ema_fps == 0.0 else (0.8 * ema_fps + 0.2 * inst_fps)
+                )
+            else:
+                ema_fps = 1000.0 / max(latency_ms, 1.0)
+            last_ts = now
+
+            annotated_rgb = draw_detections(frame_rgb, detections)
+            annotated_rgb = _overlay_fps_badge(annotated_rgb, ema_fps, len(detections))
+            frame_placeholder.image(annotated_rgb, width="content")
+            time.sleep(0.001)
+    finally:
+        cap.release()
+
+
+def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple, dict | None]:
+    """Render Live Camera Demo: direct OpenCV locally (offline-safe), WebRTC remotely."""
     col_sel, col_info = st.columns([1, 2])
     with col_sel:
         live_label = st.selectbox(
@@ -296,12 +439,39 @@ def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple]:
     live_backbone = MODEL_OPTIONS[live_label]
     live_model, live_meta = get_model(live_backbone)
 
+    if _can_use_local_cv2():
+        _, col_cam, _ = st.columns([0.5, 3.0, 0.5])
+        with col_cam:
+            cam_active = st.toggle("Start Live Camera", key="local_cam_active")
+            frame_placeholder = st.empty()
+            if not cam_active:
+                frame_placeholder.info(
+                    "Toggle **Start Live Camera** to run direct local webcam detection "
+                    "(works 100% offline — no internet or WebRTC needed)."
+                )
+        st.caption(
+            "Local camera mode active — adjust Confidence Threshold or Backbone live; "
+            "toggle off to release the webcam."
+        )
+        local_stream = (
+            {
+                "placeholder": frame_placeholder,
+                "model": live_model,
+                "device": live_meta["device"],
+                "score_thresh": score_thresh,
+            }
+            if cam_active
+            else None
+        )
+        return live_label, (live_model, live_meta), local_stream
+
+    _enable_loopback_ice_fallback()
     _, col_cam, _ = st.columns([1, 2.4, 1])
     with col_cam:
         ctx = webrtc_streamer(
             key="voc-live-camera",
             mode=WebRtcMode.SENDRECV,
-            rtc_configuration=RTC_CONFIGURATION,
+            rtc_configuration=_get_rtc_configuration(),
             media_stream_constraints={
                 "video": {"width": {"ideal": 640}, "height": {"ideal": 480}},
                 "audio": False,
@@ -338,7 +508,7 @@ def _render_live_camera_tab(score_thresh: float) -> tuple[str, tuple]:
         "Adjust the Confidence Threshold in the sidebar or switch backbones "
         "without restarting the camera stream."
     )
-    return live_label, (live_model, live_meta)
+    return live_label, (live_model, live_meta), None
 
 
 def _pick_next_sample(local_samples: list[Path]) -> None:
@@ -629,7 +799,7 @@ def main() -> None:
     tab_live, tab_image = st.tabs(["Live Camera Demo", "Image Detection"])
 
     with tab_live:
-        live_label, live_bundle = _render_live_camera_tab(score_thresh)
+        live_label, live_bundle, local_stream = _render_live_camera_tab(score_thresh)
 
     with tab_image:
         image_models = _render_image_detection_tab(score_thresh)
@@ -641,6 +811,15 @@ def main() -> None:
         st.subheader("Runtime Info")
         for label, (_, meta) in active_models.items():
             _render_runtime_info(label, meta)
+
+    # Start blocking local OpenCV camera loop after all tabs and sidebar widgets render.
+    if local_stream is not None:
+        _stream_local_camera(
+            frame_placeholder=local_stream["placeholder"],
+            model=local_stream["model"],
+            device=local_stream["device"],
+            score_thresh=local_stream["score_thresh"],
+        )
 
 
 if __name__ == "__main__":
